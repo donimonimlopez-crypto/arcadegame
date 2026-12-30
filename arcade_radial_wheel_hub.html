@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Radial Wheel Hub</title>
+  <!-- Load Tailwind CSS for responsive layout & modern styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 45%, #cbd5e1 0%, #94a3b8 45%, #64748b 100%);
+      min-height: 100vh;
+      margin: 0;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* Radial Wheel Styling */
+    .wheel-wrapper {
+      position: relative;
+      width: min(88vw, 400px);
+      height: min(88vw, 400px);
+      margin: 0 auto;
+    }
+    .wheel-svg {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 18px 36px rgba(15, 23, 42, 0.35));
+    }
+    .wheel-segment {
+      fill: rgba(71, 85, 105, 0.82);
+      stroke: rgba(226, 232, 240, 0.9);
+      stroke-width: 2.5;
+      cursor: pointer;
+      transition: fill 0.2s ease, transform 0.2s ease;
+    }
+    .wheel-segment:hover {
+      fill: rgba(100, 116, 139, 0.92);
+    }
+    .wheel-segment.active {
+      fill: rgba(224, 242, 254, 0.92);
+    }
+    .wheel-arc-highlight {
+      fill: none;
+      stroke: #38bdf8;
+      stroke-width: 8;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .wheel-arc-highlight.active {
+      opacity: 1;
+    }
+    .wheel-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 48%;
+      height: 48%;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(226, 232, 240, 0.88) 100%);
+      box-shadow: inset 0 4px 16px rgba(15, 23, 42, 0.12), 0 6px 20px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      color: #0f172a;
+    }
+
+    /* Game Canvas Styling */
+    canvas.game-canvas {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      height: auto;
+      background: #0f172a;
+      border-radius: 16px;
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.45);
+      margin: 0 auto;
+    }
+
+    /* Crisp dark modal backdrop */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Smooth view transitions */
+    .view-section {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between min-h-screen">
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 w-full max-w-4xl mx-auto">
+
+    <!-- ==================== 1. RADIAL WHEEL MENU VIEW ==================== -->
+    <section id="view-wheel" class="view-section w-full flex flex-col items-center gap-6">
+      <div class="text-center">
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 drop-shadow-sm">
+          ARCADE WHEEL
+        </h1>
+        <p class="text-xs sm:text-sm font-medium text-slate-800/80 mt-1">
+          Select a mini-game from the wheel or the list below
+        </p>
+      </div>
+
+      <!-- Circular Radial Wheel (No guns/weapons) -->
+      <div class="wheel-wrapper">
+        <svg viewBox="0 0 400 400" class="wheel-svg" id="radial-svg" aria-label="Game Selector Wheel">
+          <!-- 3 Equal 120-degree Segments generated/managed cleanly -->
+          <!-- Segment 0: Car Game (Top: -150deg to -30deg) -->
+          <path id="seg-0" class="wheel-segment active"
+            d="M 200 200 L 44.1 110 A 180 180 0 0 1 355.9 110 Z"
+            onclick="selectGameIndex(0)" />
+          <path id="arc-0" class="wheel-arc-highlight active"
+            d="M 44.1 110 A 180 180 0 0 1 355.9 110" />
+
+          <!-- Segment 1: Snake Game (Bottom-Right: -30deg to 90deg) -->
+          <path id="seg-1" class="wheel-segment"
+            d="M 200 200 L 355.9 110 A 180 180 0 0 1 200 380 Z"
+            onclick="selectGameIndex(1)" />
+          <path id="arc-1" class="wheel-arc-highlight"
+            d="M 355.9 110 A 180 180 0 0 1 200 380" />
+
+          <!-- Segment 2: Shooting Game (Bottom-Left: 90deg to 210deg) -->
+          <path id="seg-2" class="wheel-segment"
+            d="M 200 200 L 200 380 A 180 180 0 0 1 44.1 110 Z"
+            onclick="selectGameIndex(2)" />
+          <path id="arc-2" class="wheel-arc-highlight"
+            d="M 200 380 A 180 180 0 0 1 44.1 110" />
+
+          <!-- Segment Icons & Labels (SVG inline graphics, no weapons) -->
+          <!-- Car Game Icon (Top) -->
+          <g class="pointer-events-none" transform="translate(200, 66)">
+            <text x="0" y="0" text-anchor="middle" font-size="34">🏎️</text>
+            <text x="0" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" id="label-0">CAR GAME</text>
+          </g>
+
+          <!-- Snake Game Icon (Bottom-Right) -->
+          <g class="pointer-events-none" transform="translate(302, 260)">
+            <text x="0" y="0" text-anchor="middle" font-size="34">🐍</text>
+            <text x="0" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#f8fafc" id="label-1">SNAKE</text>
+          </g>
+
+          <!-- Shooting Game Icon (Bottom-Left) -->
+          <g class="pointer-events-none" transform="translate(98, 260)">
+            <text x="0" y="0" text-anchor="middle" font-size="34">🚀</text>
+            <text x="0" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#f8fafc" id="label-2">SHOOTER</text>
+          </g>
+        </svg>
+
+        <!-- Center Hub matching GTA wheel aesthetic -->
+        <div class="wheel-center">
+          <span id="wheel-selected-name" class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+            Car Game
+          </span>
+          <div class="flex items-center gap-3 mt-2">
+            <button onclick="cycleGame(-1)" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-sky-200 text-slate-900 font-bold flex items-center justify-center shadow transition active:scale-95" title="Previous">
+              &#10094;
+            </button>
+            <span id="wheel-counter" class="text-xs font-bold text-slate-700 tracking-wider">1 / 3</span>
+            <button onclick="cycleGame(1)" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-sky-200 text-slate-900 font-bold flex items-center justify-center shadow transition active:scale-95" title="Next">
+              &#10095;
+            </button>
+          </div>
+          <button onclick="launchSelectedGame()" class="mt-3 px-4 py-1.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold uppercase tracking-wider shadow-md transition active:scale-95">
+            Play
+          </button>
+        </div>
+      </div>
+
+      <!-- Neat Quick-Select List below the wheel -->
+      <div class="w-full max-w-md bg-slate-900/75 backdrop-blur-md border border-slate-300/30 rounded-2xl p-3 shadow-xl">
+        <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 px-2 pb-2">
+          Game List
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button onclick="selectGameIndex(0); launchSelectedGame();" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-sky-600/90 text-sm font-semibold text-white border border-slate-700/70 transition active:scale-95">
+            <span>🏎️</span> Car
+          </button>
+          <button onclick="selectGameIndex(1); launchSelectedGame();" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-emerald-600/90 text-sm font-semibold text-white border border-slate-700/70 transition active:scale-95">
+            <span>🐍</span> Snake
+          </button>
+          <button onclick="selectGameIndex(2); launchSelectedGame();" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600/90 text-sm font-semibold text-white border border-slate-700/70 transition active:scale-95">
+            <span>🚀</span> Shooter
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. CAR GAME VIEW ==================== -->
+    <section id="view-car" class="view-section hidden w-full flex flex-col items-center gap-4">
+      <div class="w-full max-w-[420px] flex flex-wrap items-center justify-between gap-2 bg-slate-900/85 backdrop-blur-md p-3 rounded-2xl border border-slate-700/70 shadow-lg">
+        <button onclick="backToWheel()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition">
+          ← Wheel
+        </button>
+        <div class="flex items-center gap-3 text-sm font-bold">
+          <span class="text-sky-400">Score: <span id="car-score">0</span></span>
+          <span class="text-amber-400">Coins: <span id="car-coins">0</span></span>
+        </div>
+        <!-- CRITICAL SETTINGS BUTTON -->
+        <button onclick="openCarSettings()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow transition active:scale-95 flex items-center gap-1">
+          ⚙️ Settings
+        </button>
+      </div>
+
+      <canvas id="car-canvas" class="game-canvas" width="360" height="520"></canvas>
+
+      <div class="flex items-center gap-3">
+        <button onpointerdown="carInput.left=true" onpointerup="carInput.left=false" onpointerleave="carInput.left=false" class="px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold text-lg shadow active:scale-95">
+          ◀
+        </button>
+        <button onclick="resetCarGame()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow active:scale-95">
+          Restart
+        </button>
+        <button onpointerdown="carInput.right=true" onpointerup="carInput.right=false" onpointerleave="carInput.right=false" class="px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold text-lg shadow active:scale-95">
+          ▶
+        </button>
+      </div>
+      <p class="text-xs font-medium text-slate-900/80">Use Arrow Keys or A/D to dodge oncoming cars &amp; collect coins</p>
+    </section>
+
+    <!-- ==================== 3. SNAKE GAME VIEW ==================== -->
+    <section id="view-snake" class="view-section hidden w-full flex flex-col items-center gap-4">
+      <div class="w-full max-w-[400px] flex items-center justify-between bg-slate-900/85 backdrop-blur-md p-3 rounded-2xl border border-slate-700/70 shadow-lg">
+        <button onclick="backToWheel()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition">
+          ← Wheel
+        </button>
+        <div class="text-sm font-bold text-emerald-400">
+          Score: <span id="snake-score">0</span>
+        </div>
+        <button onclick="resetSnakeGame()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow transition">
+          Restart
+        </button>
+      </div>
+
+      <canvas id="snake-canvas" class="game-canvas" width="400" height="400"></canvas>
+
+      <div class="grid grid-cols-3 gap-2 w-40">
+        <div></div>
+        <button onclick="setSnakeDir(0, -1)" class="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold shadow">▲</button>
+        <div></div>
+        <button onclick="setSnakeDir(-1, 0)" class="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold shadow">◀</button>
+        <button onclick="setSnakeDir(0, 1)" class="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold shadow">▼</button>
+        <button onclick="setSnakeDir(1, 0)" class="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold shadow">▶</button>
+      </div>
+      <p class="text-xs font-medium text-slate-900/80">Use Arrow Keys or WASD to control the snake</p>
+    </section>
+
+    <!-- ==================== 4. SHOOTING GAME VIEW ==================== -->
+    <section id="view-shooter" class="view-section hidden w-full flex flex-col items-center gap-4">
+      <div class="w-full max-w-[420px] flex items-center justify-between bg-slate-900/85 backdrop-blur-md p-3 rounded-2xl border border-slate-700/70 shadow-lg">
+        <button onclick="backToWheel()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition">
+          ← Wheel
+        </button>
+        <div class="flex items-center gap-3 text-sm font-bold">
+          <span class="text-indigo-400">Score: <span id="shooter-score">0</span></span>
+          <span class="text-rose-400">Lives: <span id="shooter-lives">3</span></span>
+        </div>
+        <button onclick="resetShooterGame()" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold shadow transition">
+          Restart
+        </button>
+      </div>
+
+      <canvas id="shooter-canvas" class="game-canvas" width="400" height="480"></canvas>
+
+      <div class="flex items-center gap-3">
+        <button onpointerdown="shooterInput.left=true" onpointerup="shooterInput.left=false" onpointerleave="shooterInput.left=false" class="px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold text-lg shadow active:scale-95">
+          ◀
+        </button>
+        <button onclick="fireShooterLaser()" class="px-6 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm uppercase tracking-wider shadow active:scale-95">
+          Fire
+        </button>
+        <button onpointerdown="shooterInput.right=true" onpointerup="shooterInput.right=false" onpointerleave="shooterInput.right=false" class="px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 font-bold text-lg shadow active:scale-95">
+          ▶
+        </button>
+      </div>
+      <p class="text-xs font-medium text-slate-900/80">Use Arrow Keys or A/D to move, Spacebar to fire at falling targets</p>
+    </section>
+
+    <!-- ==================== 5. LINKS CHOICE SCREEN ==================== -->
+    <section id="view-links" class="view-section hidden w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-600/50 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-3xl">
+        🌐
+      </div>
+      <h2 class="text-2xl font-extrabold text-white tracking-tight">Choose Destination</h2>
+      <p class="text-sm text-slate-300 mt-1 mb-6">
+        Select one of the links below to open it in a new tab:
+      </p>
+
+      <div class="flex flex-col gap-3">
+        <a href="https://d9d9k8t.com" target="_blank" rel="noopener noreferrer"
+           class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-base shadow-lg transition transform hover:-translate-y-0.5 active:scale-95 flex items-center justify-between">
+          <span>Go to d9d9k8t.com</span>
+          <span>↗</span>
+        </a>
+
+        <a href="https://pcso2d.com" target="_blank" rel="noopener noreferrer"
+           class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-base shadow-lg transition transform hover:-translate-y-0.5 active:scale-95 flex items-center justify-between">
+          <span>Go to pcso2d.com</span>
+          <span>↗</span>
+        </a>
+      </div>
+
+      <div class="flex items-center justify-center gap-3 mt-6 pt-5 border-t border-slate-700/70">
+        <button onclick="returnToCarFromLinks()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm font-semibold text-white transition">
+          ← Back to Car Game
+        </button>
+        <button onclick="backToWheel()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-200 border border-slate-600 transition">
+          Main Wheel
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== CAR GAME SETTINGS MODAL ==================== -->
+  <div id="car-settings-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-600/60 rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">⚙️ Car Game Settings</h3>
+        <button onclick="closeCarSettings()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <label for="secret-redirect-input" class="block text-sm font-medium text-slate-300 mb-2">
+        Quick Command / Settings Box:
+      </label>
+      <input
+        id="secret-redirect-input"
+        type="text"
+        autocomplete="off"
+        placeholder="Enter command..."
+        oninput="handleSettingsTyping(this.value)"
+        class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-600 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/40 text-white placeholder-slate-400 outline-none font-medium transition"
+      />
+      <p class="text-xs text-slate-400 mt-2">
+        Enter the valid keyword to access the destination choice screen.
+      </p>
+
+      <div class="mt-5 flex justify-end">
+        <button onclick="closeCarSettings()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm font-semibold text-white transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER ATTRIBUTION -->
+  <footer class="w-full py-3 text-center text-xs font-medium text-slate-900/65">
+    By: Seth Jacob S. Diu
+  </footer>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    /* --------------------------------------------------
+       NAVIGATION & RADIAL WHEEL STATE
+    -------------------------------------------------- */
+    const GAMES = [
+      { id: 'view-car', name: 'Car Game', labelId: 'label-0' },
+      { id: 'view-snake', name: 'Snake Game', labelId: 'label-1' },
+      { id: 'view-shooter', name: 'Shooting Game', labelId: 'label-2' }
+    ];
+    let selectedIndex = 0;
+    let activeView = 'view-wheel';
+    let settingsModalOpen = false;
+
+    function selectGameIndex(index) {
+      selectedIndex = (index + GAMES.length) % GAMES.length;
+      GAMES.forEach((g, i) => {
+        const seg = document.getElementById(`seg-${i}`);
+        const arc = document.getElementById(`arc-${i}`);
+        const lbl = document.getElementById(g.labelId);
+        const isActive = i === selectedIndex;
+        seg.classList.toggle('active', isActive);
+        arc.classList.toggle('active', isActive);
+        lbl.setAttribute('fill', isActive ? '#0f172a' : '#f8fafc');
+      });
+      document.getElementById('wheel-selected-name').textContent = GAMES[selectedIndex].name;
+      document.getElementById('wheel-counter').textContent = `${selectedIndex + 1} / ${GAMES.length}`;
+    }
+
+    function cycleGame(delta) {
+      selectGameIndex(selectedIndex + delta);
+    }
+
+    function showView(viewId) {
+      // Stop running game loops safely
+      stopAllGames();
+      ['view-wheel', 'view-car', 'view-snake', 'view-shooter', 'view-links'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+      });
+      activeView = viewId;
+    }
+
+    function launchSelectedGame() {
+      const target = GAMES[selectedIndex].id;
+      showView(target);
+      if (target === 'view-car') startCarGame();
+      if (target === 'view-snake') startSnakeGame();
+      if (target === 'view-shooter') startShooterGame();
+    }
+
+    function backToWheel() {
+      closeCarSettings();
+      showView('view-wheel');
+    }
+
+    /* --------------------------------------------------
+       CAR GAME SETTINGS MODAL & REDIRECT REQUIREMENT
+    -------------------------------------------------- */
+    function openCarSettings() {
+      settingsModalOpen = true;
+      carPaused = true;
+      const modal = document.getElementById('car-settings-modal');
+      const input = document.getElementById('secret-redirect-input');
+      modal.classList.remove('hidden');
+      input.value = '';
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeCarSettings() {
+      settingsModalOpen = false;
+      carPaused = false;
+      document.getElementById('car-settings-modal').classList.add('hidden');
+    }
+
+    function handleSettingsTyping(val) {
+      // Trigger redirect screen only when the exact keyword is entered (case-insensitive)
+      if (val.trim().toLowerCase() === 'bolbolbilat') {
+        closeCarSettings();
+        showView('view-links');
+      }
+    }
+
+    function returnToCarFromLinks() {
+      showView('view-car');
+      startCarGame();
+    }
+
+    /* --------------------------------------------------
+       STOP ALL LOOPS HELPER
+    -------------------------------------------------- */
+    let carRaf = null;
+    let snakeInterval = null;
+    let shooterRaf = null;
+
+    function stopAllGames() {
+      if (carRaf) { cancelAnimationFrame(carRaf); carRaf = null; }
+      if (snakeInterval) { clearInterval(snakeInterval); snakeInterval = null; }
+      if (shooterRaf) { cancelAnimationFrame(shooterRaf); shooterRaf = null; }
+    }
+
+    /* --------------------------------------------------
+       GLOBAL KEYBOARD HANDLER
+    -------------------------------------------------- */
+    const carInput = { left: false, right: false };
+    const shooterInput = { left: false, right: false };
+
+    window.addEventListener('keydown', (e) => {
+      if (settingsModalOpen) return;
+
+      const k = e.key.toLowerCase();
+      if (activeView === 'view-wheel') {
+        if (k === 'arrowleft' || k === 'a') cycleGame(-1);
+        if (k === 'arrowright' || k === 'd') cycleGame(1);
+        if (k === 'enter' || k === ' ') { e.preventDefault(); launchSelectedGame(); }
+      } else if (activeView === 'view-car') {
+        if (k === 'arrowleft' || k === 'a') carInput.left = true;
+        if (k === 'arrowright' || k === 'd') carInput.right = true;
+      } else if (activeView === 'view-snake') {
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+        if (k === 'arrowup' || k === 'w') setSnakeDir(0, -1);
+        if (k === 'arrowdown' || k === 's') setSnakeDir(0, 1);
+        if (k === 'arrowleft' || k === 'a') setSnakeDir(-1, 0);
+        if (k === 'arrowright' || k === 'd') setSnakeDir(1, 0);
+      } else if (activeView === 'view-shooter') {
+        if (k === 'arrowleft' || k === 'a') shooterInput.left = true;
+        if (k === 'arrowright' || k === 'd') shooterInput.right = true;
+        if (k === ' ') { e.preventDefault(); fireShooterLaser(); }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowleft' || k === 'a') { carInput.left = false; shooterInput.left = false; }
+      if (k === 'arrowright' || k === 'd') { carInput.right = false; shooterInput.right = false; }
+    });
+
+    /* --------------------------------------------------
+       GAME 1: CAR DODGING GAME
+    -------------------------------------------------- */
+    const carCanvas = document.getElementById('car-canvas');
+    const carCtx = carCanvas.getContext('2d');
+    let carPaused = false;
+    let carState = {};
+
+    function resetCarGame() {
+      carState = {
+        playerX: 160,
+        playerY: 420,
+        w: 40,
+        h: 68,
+        speed: 5.5,
+        enemies: [],
+        coins: [],
+        roadOffset: 0,
+        score: 0,
+        coinCount: 0,
+        tick: 0,
+        gameOver: false
+      };
+      document.getElementById('car-score').textContent = '0';
+      document.getElementById('car-coins').textContent = '0';
+    }
+
+    function startCarGame() {
+      if (!carState.w) resetCarGame();
+      carPaused = false;
+      function loop() {
+        updateCar();
+        drawCar();
+        carRaf = requestAnimationFrame(loop);
+      }
+      if (carRaf) cancelAnimationFrame(carRaf);
+      loop();
+    }
+
+    function updateCar() {
+      if (carPaused || carState.gameOver) return;
+      carState.tick++;
+      carState.roadOffset = (carState.roadOffset + 6) % 40;
+
+      if (carInput.left) carState.playerX = Math.max(40, carState.playerX - carState.speed);
+      if (carInput.right) carState.playerX = Math.min(carCanvas.width - 40 - carState.w, carState.playerX + carState.speed);
+
+      const lanes = [58, 128, 198, 268];
+      if (carState.tick % 58 === 0) {
+        const laneX = lanes[Math.floor(Math.random() * lanes.length)];
+        const colors = ['#ef4444', '#a855f7', '#f97316', '#ec4899'];
+        carState.enemies.push({
+          x: laneX,
+          y: -80,
+          w: 38,
+          h: 64,
+          speed: 3.6 + Math.min(3.5, carState.score * 0.015),
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+      if (carState.tick % 95 === 0) {
+        const laneX = lanes[Math.floor(Math.random() * lanes.length)] + 19;
+        carState.coins.push({ x: laneX, y: -24, r: 11, speed: 3.5 });
+      }
+
+      // Enemies
+      for (let i = carState.enemies.length - 1; i >= 0; i--) {
+        const en = carState.enemies[i];
+        en.y += en.speed;
+        if (rectHit(carState.playerX, carState.playerY, carState.w, carState.h, en.x, en.y, en.w, en.h)) {
+          carState.gameOver = true;
+        }
+        if (en.y > carCanvas.height + 80) {
+          carState.enemies.splice(i, 1);
+          carState.score += 10;
+          document.getElementById('car-score').textContent = carState.score;
+        }
+      }
+
+      // Coins
+      for (let i = carState.coins.length - 1; i >= 0; i--) {
+        const c = carState.coins[i];
+        c.y += c.speed;
+        if (rectHit(carState.playerX, carState.playerY, carState.w, carState.h, c.x - c.r, c.y - c.r, c.r * 2, c.r * 2)) {
+          carState.coins.splice(i, 1);
+          carState.coinCount++;
+          carState.score += 25;
+          document.getElementById('car-coins').textContent = carState.coinCount;
+          document.getElementById('car-score').textContent = carState.score;
+        } else if (c.y > carCanvas.height + 30) {
+          carState.coins.splice(i, 1);
+        }
+      }
+    }
+
+    function drawCar() {
+      // Grass shoulders
+      carCtx.fillStyle = '#14532d';
+      carCtx.fillRect(0, 0, carCanvas.width, carCanvas.height);
+
+      // Road surface
+      carCtx.fillStyle = '#334155';
+      carCtx.fillRect(32, 0, carCanvas.width - 64, carCanvas.height);
+
+      // Shoulder lines
+      carCtx.fillStyle = '#e2e8f0';
+      carCtx.fillRect(36, 0, 4, carCanvas.height);
+      carCtx.fillRect(carCanvas.width - 40, 0, 4, carCanvas.height);
+
+      // Dashed lane dividers
+      carCtx.fillStyle = '#facc15';
+      for (let y = -40 + carState.roadOffset; y < carCanvas.height; y += 40) {
+        carCtx.fillRect(108, y, 4, 22);
+        carCtx.fillRect(178, y, 4, 22);
+        carCtx.fillRect(248, y, 4, 22);
+      }
+
+      // Coins
+      carState.coins.forEach(c => {
+        carCtx.beginPath();
+        carCtx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        carCtx.fillStyle = '#facc15';
+        carCtx.fill();
+        carCtx.strokeStyle = '#ca8a04';
+        carCtx.lineWidth = 2;
+        carCtx.stroke();
+      });
+
+      // Player car
+      drawVehicle(carState.playerX, carState.playerY, carState.w, carState.h, '#38bdf8', true);
+
+      // Enemy cars
+      carState.enemies.forEach(en => drawVehicle(en.x, en.y, en.w, en.h, en.color, false));
+
+      if (carState.gameOver) {
+        carCtx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        carCtx.fillRect(0, 0, carCanvas.width, carCanvas.height);
+        carCtx.fillStyle = '#f8fafc';
+        carCtx.font = 'bold 30px Inter, sans-serif';
+        carCtx.textAlign = 'center';
+        carCtx.fillText('CRASHED!', carCanvas.width / 2, 235);
+        carCtx.font = '600 16px Inter, sans-serif';
+        carCtx.fillStyle = '#cbd5e1';
+        carCtx.fillText(`Final Score: ${carState.score}`, carCanvas.width / 2, 270);
+        carCtx.fillText('Click Restart below to play again', carCanvas.width / 2, 302);
+      }
+    }
+
+    function drawVehicle(x, y, w, h, color, isPlayer) {
+      carCtx.fillStyle = color;
+      carCtx.beginPath();
+      carCtx.roundRect(x, y, w, h, 8);
+      carCtx.fill();
+      // Windshield
+      carCtx.fillStyle = '#0f172a';
+      carCtx.fillRect(x + 6, y + (isPlayer ? 14 : h - 28), w - 12, 14);
+      // Headlights
+      carCtx.fillStyle = '#fef08a';
+      if (isPlayer) {
+        carCtx.fillRect(x + 5, y + 2, 8, 4);
+        carCtx.fillRect(x + w - 13, y + 2, 8, 4);
+      } else {
+        carCtx.fillRect(x + 5, y + h - 6, 8, 4);
+        carCtx.fillRect(x + w - 13, y + h - 6, 8, 4);
+      }
+    }
+
+    /* --------------------------------------------------
+       GAME 2: CLASSIC SNAKE GAME
+    -------------------------------------------------- */
+    const snakeCanvas = document.getElementById('snake-canvas');
+    const snakeCtx = snakeCanvas.getContext('2d');
+    const TILE = 20;
+    const GRID = 20;
+    let snake = [];
+    let snakeDir = { x: 1, y: 0 };
+    let nextSnakeDir = { x: 1, y: 0 };
+    let food = { x: 10, y: 10 };
+    let snakeScore = 0;
+    let snakeGameOver = false;
+
+    function resetSnakeGame() {
+      snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+      snakeDir = { x: 1, y: 0 };
+      nextSnakeDir = { x: 1, y: 0 };
+      snakeScore = 0;
+      snakeGameOver = false;
+      document.getElementById('snake-score').textContent = '0';
+      placeFood();
+    }
+
+    function placeFood() {
+      food = {
+        x: Math.floor(Math.random() * GRID),
+        y: Math.floor(Math.random() * GRID)
+      };
+      if (snake.some(s => s.x === food.x && s.y === food.y)) placeFood();
+    }
+
+    function setSnakeDir(dx, dy) {
+      if (dx === -snakeDir.x && dy === -snakeDir.y) return;
+      nextSnakeDir = { x: dx, y: dy };
+    }
+
+    function startSnakeGame() {
+      if (!snake.length) resetSnakeGame();
+      if (snakeInterval) clearInterval(snakeInterval);
+      snakeInterval = setInterval(() => {
+        updateSnake();
+        drawSnake();
+      }, 115);
+    }
+
+    function updateSnake() {
+      if (snakeGameOver) return;
+      snakeDir = { ...nextSnakeDir };
+      const head = { x: snake[0].x + snakeDir.x, y: snake[0].y + snakeDir.y };
+
+      if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID || snake.some(s => s.x === head.x && s.y === head.y)) {
+        snakeGameOver = true;
+        return;
+      }
+
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) {
+        snakeScore += 10;
+        document.getElementById('snake-score').textContent = snakeScore;
+        placeFood();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function drawSnake() {
+      snakeCtx.fillStyle = '#0f172a';
+      snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+
+      // Subtle grid lines
+      snakeCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      for (let i = 0; i <= GRID; i++) {
+        snakeCtx.beginPath();
+        snakeCtx.moveTo(i * TILE, 0);
+        snakeCtx.lineTo(i * TILE, snakeCanvas.height);
+        snakeCtx.stroke();
+        snakeCtx.beginPath();
+        snakeCtx.moveTo(0, i * TILE);
+        snakeCtx.lineTo(snakeCanvas.width, i * TILE);
+        snakeCtx.stroke();
+      }
+
+      // Food
+      snakeCtx.fillStyle = '#f43f5e';
+      snakeCtx.beginPath();
+      snakeCtx.arc(food.x * TILE + TILE / 2, food.y * TILE + TILE / 2, TILE / 2 - 2, 0, Math.PI * 2);
+      snakeCtx.fill();
+
+      // Snake
+      snake.forEach((seg, idx) => {
+        snakeCtx.fillStyle = idx === 0 ? '#4ade80' : '#22c55e';
+        snakeCtx.beginPath();
+        snakeCtx.roundRect(seg.x * TILE + 1, seg.y * TILE + 1, TILE - 2, TILE - 2, 5);
+        snakeCtx.fill();
+      });
+
+      if (snakeGameOver) {
+        snakeCtx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+        snakeCtx.fillStyle = '#f8fafc';
+        snakeCtx.font = 'bold 28px Inter, sans-serif';
+        snakeCtx.textAlign = 'center';
+        snakeCtx.fillText('GAME OVER', snakeCanvas.width / 2, 185);
+        snakeCtx.font = '600 15px Inter, sans-serif';
+        snakeCtx.fillStyle = '#cbd5e1';
+        snakeCtx.fillText(`Score: ${snakeScore}`, snakeCanvas.width / 2, 220);
+      }
+    }
+
+    /* --------------------------------------------------
+       GAME 3: RETRO SPACE / TARGET SHOOTER
+    -------------------------------------------------- */
+    const shooterCanvas = document.getElementById('shooter-canvas');
+    const shooterCtx = shooterCanvas.getContext('2d');
+    let shState = {};
+
+    function resetShooterGame() {
+      shState = {
+        px: 185,
+        py: 430,
+        pw: 30,
+        ph: 26,
+        lasers: [],
+        targets: [],
+        score: 0,
+        lives: 3,
+        tick: 0,
+        cooldown: 0,
+        gameOver: false
+      };
+      document.getElementById('shooter-score').textContent = '0';
+      document.getElementById('shooter-lives').textContent = '3';
+    }
+
+    function fireShooterLaser() {
+      if (shState.gameOver || shState.cooldown > 0) return;
+      shState.lasers.push({ x: shState.px + shState.pw / 2 - 2, y: shState.py - 8, w: 4, h: 14 });
+      shState.cooldown = 10;
+    }
+
+    function startShooterGame() {
+      if (!shState.pw) resetShooterGame();
+      function loop() {
+        updateShooter();
+        drawShooter();
+        shooterRaf = requestAnimationFrame(loop);
+      }
+      if (shooterRaf) cancelAnimationFrame(shooterRaf);
+      loop();
+    }
+
+    function updateShooter() {
+      if (shState.gameOver) return;
+      shState.tick++;
+      if (shState.cooldown > 0) shState.cooldown--;
+
+      if (shooterInput.left) shState.px = Math.max(10, shState.px - 5);
+      if (shooterInput.right) shState.px = Math.min(shooterCanvas.width - shState.pw - 10, shState.px + 5);
+
+      if (shState.tick % 48 === 0) {
+        shState.targets.push({
+          x: Math.random() * (shooterCanvas.width - 36) + 8,
+          y: -28,
+          r: 16,
+          speed: 1.8 + Math.min(2.6, shState.score * 0.008)
+        });
+      }
+
+      // Lasers
+      for (let i = shState.lasers.length - 1; i >= 0; i--) {
+        const l = shState.lasers[i];
+        l.y -= 8;
+        if (l.y < -20) shState.lasers.splice(i, 1);
+      }
+
+      // Targets
+      for (let i = shState.targets.length - 1; i >= 0; i--) {
+        const t = shState.targets[i];
+        t.y += t.speed;
+
+        // Check laser hit
+        let hit = false;
+        for (let j = shState.lasers.length - 1; j >= 0; j--) {
+          const l = shState.lasers[j];
+          if (rectHit(l.x, l.y, l.w, l.h, t.x - t.r, t.y - t.r, t.r * 2, t.r * 2)) {
+            shState.lasers.splice(j, 1);
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          shState.targets.splice(i, 1);
+          shState.score += 15;
+          document.getElementById('shooter-score').textContent = shState.score;
+          continue;
+        }
+
+        if (t.y - t.r > shooterCanvas.height) {
+          shState.targets.splice(i, 1);
+          shState.lives--;
+          document.getElementById('shooter-lives').textContent = shState.lives;
+          if (shState.lives <= 0) shState.gameOver = true;
+        }
+      }
+    }
+
+    function drawShooter() {
+      shooterCtx.fillStyle = '#090d16';
+      shooterCtx.fillRect(0, 0, shooterCanvas.width, shooterCanvas.height);
+
+      // Stars backdrop
+      shooterCtx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let i = 0; i < 18; i++) {
+        const sx = (i * 53) % shooterCanvas.width;
+        const sy = (i * 97 + shState.tick * 0.5) % shooterCanvas.height;
+        shooterCtx.fillRect(sx, sy, 2, 2);
+      }
+
+      // Player ship
+      shooterCtx.fillStyle = '#6366f1';
+      shooterCtx.beginPath();
+      shooterCtx.moveTo(shState.px + shState.pw / 2, shState.py);
+      shooterCtx.lineTo(shState.px + shState.pw, shState.py + shState.ph);
+      shooterCtx.lineTo(shState.px, shState.py + shState.ph);
+      shooterCtx.closePath();
+      shooterCtx.fill();
+
+      // Lasers
+      shooterCtx.fillStyle = '#38bdf8';
+      shState.lasers.forEach(l => shooterCtx.fillRect(l.x, l.y, l.w, l.h));
+
+      // Targets
+      shState.targets.forEach(t => {
+        shooterCtx.beginPath();
+        shooterCtx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        shooterCtx.fillStyle = '#f43f5e';
+        shooterCtx.fill();
+        shooterCtx.beginPath();
+        shooterCtx.arc(t.x, t.y, t.r * 0.52, 0, Math.PI * 2);
+        shooterCtx.fillStyle = '#fef2f2';
+        shooterCtx.fill();
+      });
+
+      if (shState.gameOver) {
+        shooterCtx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        shooterCtx.fillRect(0, 0, shooterCanvas.width, shooterCanvas.height);
+        shooterCtx.fillStyle = '#f8fafc';
+        shooterCtx.font = 'bold 28px Inter, sans-serif';
+        shooterCtx.textAlign = 'center';
+        shooterCtx.fillText('OUT OF LIVES', shooterCanvas.width / 2, 220);
+        shooterCtx.font = '600 16px Inter, sans-serif';
+        shooterCtx.fillStyle = '#cbd5e1';
+        shooterCtx.fillText(`Final Score: ${shState.score}`, shooterCanvas.width / 2, 256);
+      }
+    }
+
+    function rectHit(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    // Initialize default selection
+    selectGameIndex(0);
+  </script>
+</body>
+</html>
